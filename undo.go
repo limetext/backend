@@ -121,6 +121,7 @@ func (us *UndoStack) GlueFrom(mark int) {
 	}
 	e.v = us.actions[mark].v
 	e.savedSel.AddAll(us.actions[mark].savedSel.Regions())
+	e.savedRegs = cloneViewRegions(us.actions[mark].savedRegs)
 
 	entries := make([]entry, us.position-mark)
 	for i := range entries {
@@ -128,6 +129,9 @@ func (us *UndoStack) GlueFrom(mark int) {
 		entries[i].name = a.command
 		entries[i].args = a.args
 		e.composite.Add(a)
+		if a.appliedRegs != nil {
+			e.appliedRegs = cloneViewRegions(a.appliedRegs)
+		}
 	}
 	us.position = mark
 	us.actions = us.actions[:mark+1]

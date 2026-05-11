@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/limetext/backend/render"
 	"github.com/limetext/text"
 	"github.com/limetext/util"
 )
@@ -143,6 +144,34 @@ func TestErase(t *testing.T) {
 	}
 	if d := v.Substr(text.Region{A: 0, B: v.Size()}); d != "12345678" {
 		t.Error(d)
+	}
+}
+
+func TestUndoRestoresRegions(t *testing.T) {
+	w := GetEditor().NewWindow()
+	defer w.Close()
+
+	v := w.NewFile()
+	defer func() {
+		v.SetScratch(true)
+		v.Close()
+	}()
+
+	edit := v.BeginEdit()
+	v.Insert(edit, 0, "abcdefghij")
+	v.EndEdit(edit)
+
+	expected := []text.Region{{A: 1, B: 3}, {A: 6, B: 9}}
+	v.AddRegions("test.regions", expected, "comment", "", render.DEFAULT)
+
+	edit = v.BeginEdit()
+	v.Erase(edit, text.Region{A: 0, B: v.Size()})
+	v.EndEdit(edit)
+
+	v.undoStack.Undo(true)
+
+	if regions := v.GetRegions("test.regions"); !reflect.DeepEqual(regions, expected) {
+		t.Errorf("expected regions %v after undo, got %v", expected, regions)
 	}
 }
 

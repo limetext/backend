@@ -7,6 +7,7 @@ package backend
 import (
 	"fmt"
 
+	"github.com/limetext/backend/render"
 	"github.com/limetext/text"
 )
 
@@ -17,14 +18,16 @@ type (
 	//
 	// Think of it a bit like an SQL transaction.
 	Edit struct {
-		invalid    bool
-		composite  text.CompositeAction
-		savedSel   text.RegionSet
-		savedCount int
-		command    string
-		args       Args
-		v          *View
-		bypassUndo bool
+		invalid     bool
+		composite   text.CompositeAction
+		savedSel    text.RegionSet
+		savedRegs   render.ViewRegionMap
+		appliedRegs render.ViewRegionMap
+		savedCount  int
+		command     string
+		args        Args
+		v           *View
+		bypassUndo  bool
 	}
 )
 
@@ -32,6 +35,7 @@ func newEdit(v *View) *Edit {
 	ret := &Edit{
 		v:          v,
 		savedCount: v.ChangeCount(),
+		savedRegs:  v.cloneRegions(),
 	}
 	for _, r := range v.Sel().Regions() {
 		ret.savedSel.Add(r)
@@ -47,13 +51,41 @@ func (e *Edit) String() string {
 // Applies the action of this Edit object. Should typically not be manually called.
 func (e *Edit) Apply() {
 	e.composite.Apply()
+	if e.appliedRegs != nil {
+		e.v.restoreRegions(e.appliedRegs)
+	}
 }
 
 // Reverses the application of this Edit object. Should typically not be manually called.
 func (e *Edit) Undo() {
 	e.composite.Undo()
+	if e.savedRegs != nil {
+		e.v.restoreRegions(e.savedRegs)
+	}
 	e.v.Sel().Clear()
 	for _, r := range e.savedSel.Regions() {
 		e.v.Sel().Add(r)
 	}
+}
+
+func cloneViewRegions(regions render.ViewRegionMap) render.ViewRegionMap {
+	ret := make(render.ViewRegionMap, len(regions))
+	for key, value := range regions {
+		ret[key] = *value.Clone()
+	}
+	return ret
+}
+
+func (v *View) cloneRegions() render.ViewRegionMap {
+	v.lock.Lock()
+	defer v.lock.Unlock()
+
+	return cloneViewRegions(v.regions)
+}
+
+func (v *View) restoreRegions(regions render.ViewRegionMap) {
+	v.lock.Lock()
+	defer v.lock.Unlock()
+
+	v.regions = cloneViewRegions(regions)
 }
