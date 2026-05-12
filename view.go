@@ -431,6 +431,7 @@ func (v *View) EndEdit(edit *Edit) {
 	for j := len(v.editstack) - 1; j >= i; j-- {
 		current_edit := v.editstack[j]
 		current_edit.invalid = true
+		current_edit.saveFinalRegions()
 		sel_same := reflect.DeepEqual(*v.Sel(), current_edit.savedSel)
 		buf_same := v.ChangeCount() == current_edit.savedCount
 		eq := (sel_same && buf_same && current_edit.composite.Len() == 0)
