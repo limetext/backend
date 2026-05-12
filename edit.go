@@ -7,6 +7,7 @@ package backend
 import (
 	"fmt"
 
+	"github.com/limetext/backend/render"
 	"github.com/limetext/text"
 )
 
@@ -20,6 +21,9 @@ type (
 		invalid    bool
 		composite  text.CompositeAction
 		savedSel   text.RegionSet
+		finalSel   text.RegionSet
+		savedRegs  render.ViewRegionMap
+		finalRegs  render.ViewRegionMap
 		savedCount int
 		command    string
 		args       Args
@@ -36,7 +40,34 @@ func newEdit(v *View) *Edit {
 	for _, r := range v.Sel().Regions() {
 		ret.savedSel.Add(r)
 	}
+	ret.savedRegs = cloneViewRegionMap(v.regions)
 	return ret
+}
+
+func cloneViewRegionMap(src render.ViewRegionMap) render.ViewRegionMap {
+	if src == nil {
+		return nil
+	}
+	dst := make(render.ViewRegionMap, len(src))
+	for key, regions := range src {
+		dst[key] = *regions.Clone()
+	}
+	return dst
+}
+
+func copyRegionSet(dst *text.RegionSet, src text.RegionSet) {
+	dst.Clear()
+	dst.AddAll(src.Regions())
+}
+
+func (e *Edit) saveFinalRegions() {
+	copyRegionSet(&e.finalSel, *e.v.Sel())
+	e.finalRegs = cloneViewRegionMap(e.v.regions)
+}
+
+func (e *Edit) restoreRegions(sel text.RegionSet, regs render.ViewRegionMap) {
+	copyRegionSet(e.v.Sel(), sel)
+	e.v.regions = cloneViewRegionMap(regs)
 }
 
 // Returns a string describing this Edit object. Should typically not be manually called.
@@ -47,13 +78,11 @@ func (e *Edit) String() string {
 // Applies the action of this Edit object. Should typically not be manually called.
 func (e *Edit) Apply() {
 	e.composite.Apply()
+	e.restoreRegions(e.finalSel, e.finalRegs)
 }
 
 // Reverses the application of this Edit object. Should typically not be manually called.
 func (e *Edit) Undo() {
 	e.composite.Undo()
-	e.v.Sel().Clear()
-	for _, r := range e.savedSel.Regions() {
-		e.v.Sel().Add(r)
-	}
+	e.restoreRegions(e.savedSel, e.savedRegs)
 }

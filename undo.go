@@ -121,6 +121,7 @@ func (us *UndoStack) GlueFrom(mark int) {
 	}
 	e.v = us.actions[mark].v
 	e.savedSel.AddAll(us.actions[mark].savedSel.Regions())
+	e.savedRegs = cloneViewRegionMap(us.actions[mark].savedRegs)
 
 	entries := make([]entry, us.position-mark)
 	for i := range entries {
@@ -133,5 +134,6 @@ func (us *UndoStack) GlueFrom(mark int) {
 	us.actions = us.actions[:mark+1]
 	e.args = make(Args)
 	e.args["commands"] = entries
+	e.saveFinalRegions()
 	us.Add(&e)
 }
